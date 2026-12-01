@@ -8693,7 +8693,9 @@ async function gdriveLoad() {
     if (typeof renderWeekHistory === 'function') renderWeekHistory();
     if (typeof renderMonthHistory === 'function') renderMonthHistory();
     if (typeof loadRecFromLastReport === 'function') loadRecFromLastReport();
-    if (typeof loadLatestDashboard === 'function') loadLatestDashboard();
+    // Reconstruir el dashboard de forma determinista desde TODOS los reportes
+    // (post-stream, semanal y mensual), tomando el más reciente de cada dato.
+    if (typeof loadDashboardFromReports === 'function') loadDashboardFromReports();
   } catch(e) {
     gdriveSetStatus('● error al cargar', 'var(--rose)');
     console.error('Drive load error:', e);
@@ -10036,6 +10038,41 @@ function _latestField(prefix, field) {
   return null;
 }
 
+// Igual que _latestField pero DEVUELVE TAMBIÉN el ts del reporte de donde salió
+// el valor, para poder comparar entre tipos de reporte (diario/semanal/mensual).
+function _latestFieldTs(prefix, field) {
+  const keys = _store.keys().filter(k => k.startsWith(prefix));
+  const rows = [];
+  keys.forEach(k => { try { const o = JSON.parse(_store.getItem(k)); if (o) rows.push({ k: k, o: o }); } catch(e) {} });
+  rows.sort((a, b) => {
+    const ta = (typeof a.o.ts === 'number') ? a.o.ts : 0;
+    const tb = (typeof b.o.ts === 'number') ? b.o.ts : 0;
+    if (tb !== ta) return tb - ta;
+    return a.k < b.k ? 1 : (a.k > b.k ? -1 : 0);
+  });
+  for (let i = 0; i < rows.length; i++) {
+    const v = rows[i].o[field];
+    if (v !== undefined && v !== null && String(v).trim() !== '') {
+      return { value: v, ts: (typeof rows[i].o.ts === 'number' ? rows[i].o.ts : 0) };
+    }
+  }
+  return null;
+}
+
+// Elige el valor MÁS RECIENTE (por ts) entre varias fuentes de reporte, en vez
+// de dar prioridad fija al diario. Cada fuente es [prefijo, campo]. Así, si el
+// reporte guardado más recientemente es el mensual (o el semanal), ese manda y
+// el dashboard se actualiza con post-stream, semanal Y mensual indistintamente.
+function _latestAcross(sources) {
+  let best = null;
+  for (const [prefix, field] of sources) {
+    const r = _latestFieldTs(prefix, field);
+    if (!r) continue;
+    if (best === null || r.ts > best.ts) best = r;
+  }
+  return best ? best.value : null;
+}
+
 // Reconstruye TODO el dashboard de forma DETERMINISTA desde los reportes
 // guardados. No lee valores de la pantalla ni suma incrementalmente, así que
 // el resultado es idéntico en todos los dispositivos con los mismos datos.
@@ -10044,41 +10081,49 @@ function loadDashboardFromReports() {
     const setTxt = (id, val) => { const el = document.getElementById(id); if (el && val !== null && val !== undefined && String(val).trim() !== '') el.textContent = val; };
     const numFmt = v => parseInt(v).toLocaleString('es');
 
-    // Seguidores CB/SC (del último diario que los tenga; respaldo: semana/mes "fans_end")
-    const cbFans = _latestField('tm_stream_', 'cb_total_fans') || _latestField('tm_week_', 'cb_fans_end') || _latestField('tm_month_', 'cb_fans_end');
-    const scFans = _latestField('tm_stream_', 'sc_total_fans') || _latestField('tm_week_', 'sc_fans_end') || _latestField('tm_month_', 'sc_fans_end');
+    // Seguidores CB/SC: el valor del reporte MÁS RECIENTE entre diario
+    // (total_fans), semanal y mensual (fans_end). Ya no hay prioridad fija por
+    // tipo: gana el que se guardó más recientemente, así el mensual también actualiza.
+    const cbFans = _latestAcross([['tm_stream_','cb_total_fans'],['tm_week_','cb_fans_end'],['tm_month_','cb_fans_end']]);
+    const scFans = _latestAcross([['tm_stream_','sc_total_fans'],['tm_week_','sc_fans_end'],['tm_month_','sc_fans_end']]);
     if (cbFans !== null) { setTxt('dash_cb_fans', numFmt(cbFans)); setTxt('kpi_cb_fans', numFmt(cbFans)); }
     if (scFans !== null) { setTxt('dash_sc_fans', numFmt(scFans)); setTxt('kpi_sc_fans', numFmt(scFans)); }
 
-    // SC ingresos/hora (último diario sc_hoy; respaldo sc_30h)
-    const scHoy = _latestField('tm_stream_', 'sc_hoy') || _latestField('tm_stream_', 'sc_30h') || _latestField('tm_week_', 'sc_30h');
+    // SC ingresos/hora: más reciente entre diario (sc_hoy / sc_30h), semanal y mensual (sc_30h)
+    const scHoy = _latestAcross([['tm_stream_','sc_hoy'],['tm_stream_','sc_30h'],['tm_week_','sc_30h'],['tm_month_','sc_30h']]);
     if (scHoy !== null) { const v = '$' + parseFloat(scHoy).toFixed(1); setTxt('dash_sc_30h', v); setTxt('kpi_sc_hoy', v); }
 
     // Línea de ingreso/hora: no pisar el detalle de objetivo
 
-    // Fan Clubs (último valor absoluto de cualquier tipo de reporte)
-    const scFc = _latestField('tm_stream_', 'sc_fc_total') || _latestField('tm_week_', 'sc_fc') || _latestField('tm_month_', 'sc_fc');
-    const cbFc = _latestField('tm_stream_', 'cb_fc_total') || _latestField('tm_week_', 'cb_fc') || _latestField('tm_month_', 'cb_fc');
+    // Fan Clubs: valor absoluto del reporte más reciente de cualquier tipo
+    const scFc = _latestAcross([['tm_stream_','sc_fc_total'],['tm_week_','sc_fc'],['tm_month_','sc_fc']]);
+    const cbFc = _latestAcross([['tm_stream_','cb_fc_total'],['tm_week_','cb_fc'],['tm_month_','cb_fc']]);
     if (scFc !== null) { setTxt('dash_sc_fc', scFc); setTxt('kpi_sc_fc', scFc + ' subs'); setTxt('alert_sc_fc', scFc); }
     if (cbFc !== null) { setTxt('dash_cb_fc', cbFc); setTxt('kpi_cb_fc', cbFc + ' subs'); setTxt('alert_cb_fc', cbFc); }
 
-    // OF suscriptores: SIEMPRE un valor absoluto (of_total del semanal/mensual).
-    // Nunca se suma of_new a lo que haya en pantalla (eso causaba números
-    // distintos en cada dispositivo y en cada recarga).
-    const ofTotal = _latestField('tm_week_', 'of_total') || _latestField('tm_month_', 'of_total');
+    // OF suscriptores: SIEMPRE un valor absoluto (of_total), del semanal o mensual
+    // más reciente. Nunca se suma of_new a lo que haya en pantalla.
+    const ofTotal = _latestAcross([['tm_week_','of_total'],['tm_month_','of_total']]);
     if (ofTotal !== null) { setTxt('dash_of_subs', parseInt(ofTotal)); setTxt('kpi_of_subs', parseInt(ofTotal)); }
 
-    // StripScore y rating (del último semanal que los tenga)
-    const ss = _latestField('tm_week_', 'sc_stripscore') || _latestField('tm_month_', 'sc_stripscore');
-    const rating = _latestField('tm_week_', 'sc_rating') || _latestField('tm_month_', 'sc_rating');
+    // StripScore y rating: del reporte más reciente (semanal o mensual) que los tenga
+    const ss = _latestAcross([['tm_week_','sc_stripscore'],['tm_month_','sc_stripscore']]);
+    const rating = _latestAcross([['tm_week_','sc_rating'],['tm_month_','sc_rating']]);
     if (ss !== null) { setTxt('kpi_sc_stripscore', numFmt(ss)); setTxt('dash_stripscore', numFmt(ss)); }
     if (rating !== null) { setTxt('kpi_sc_rating', parseFloat(rating).toFixed(1) + ' / 5'); setTxt('dash_rating', parseFloat(rating).toFixed(1)); }
 
-    // Pago semanal SC (último semanal con sc_pago_tk → USD)
-    const pagoTk = _latestField('tm_week_', 'sc_pago_tk');
-    if (pagoTk !== null) {
-      const tk = parseInt(pagoTk);
-      setTxt('dash_pago_usd', '~$' + Math.round(tk * 0.05).toLocaleString('es'));
+    // Pago SC: el más reciente entre el semanal (sc_pago_tk, en tokens) y el
+    // mensual (sc_pagos_usd, ya en USD). Se comparan por ts y se formatea según el origen.
+    const pagoTkR  = _latestFieldTs('tm_week_', 'sc_pago_tk');
+    const pagoUsdR = _latestFieldTs('tm_month_', 'sc_pagos_usd');
+    let pagoUsd = null;
+    if (pagoTkR && (!pagoUsdR || pagoTkR.ts >= pagoUsdR.ts)) {
+      pagoUsd = Math.round(parseInt(pagoTkR.value) * 0.05);
+    } else if (pagoUsdR) {
+      pagoUsd = Math.round(parseFloat(pagoUsdR.value));
+    }
+    if (pagoUsd !== null && !isNaN(pagoUsd)) {
+      setTxt('dash_pago_usd', '~$' + pagoUsd.toLocaleString('es'));
     }
 
     // Variaciones de seguidores del último diario (están en el .ss de cada tarjeta)
@@ -10436,8 +10481,9 @@ function refreshAllFromStore() {
   try { if (typeof renderStreamHistory === 'function') renderStreamHistory(); } catch(e){}
   try { if (typeof renderWeekHistory === 'function') renderWeekHistory(); } catch(e){}
   try { if (typeof renderMonthHistory === 'function') renderMonthHistory(); } catch(e){}
-  try { if (typeof loadLatestDashboard === 'function') loadLatestDashboard(); } catch(e){}
   try { if (typeof loadRecFromLastReport === 'function') loadRecFromLastReport(); } catch(e){}
+  // Única fuente de verdad del dashboard: reconstruye desde TODOS los reportes
+  // (post-stream, semanal y mensual) tomando el dato más reciente de cada uno.
   try { if (typeof loadDashboardFromReports === 'function') loadDashboardFromReports(); } catch(e){}
   try { if (typeof updateFieldRefs === 'function') updateFieldRefs(); } catch(e){}
   try { if (typeof updateToggleRefs === 'function') updateToggleRefs(); } catch(e){}
