@@ -5,7 +5,7 @@
 // Estrategia: network-first para el HTML (siempre la versión más nueva
 // si hay conexión), cache-first para recursos estáticos (fuentes).
 
-const CACHE_NAME = 'theirismuse-v11';
+const CACHE_NAME = 'theirismuse-v12';
 const APP_SHELL = [
   './',
   './index.html',
