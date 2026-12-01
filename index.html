@@ -678,10 +678,10 @@ p strong{color:var(--text);font-weight:500;}
   <div class="stat-row">
     <div class="stat-card"><div class="sl">CB seguidores</div><div class="sv" id="dash_cb_fans">26,989</div><div class="ss" style="color:var(--green)">↑ +20 · vie 8 may</div></div>
     <div class="stat-card"><div class="sl">SC favoritos</div><div class="sv" id="dash_sc_fans">31,525</div><div class="ss" style="color:var(--green)">↑ +14 · vie 8 may</div></div>
-    <div class="stat-card"><div class="sl">SC ingresos/hora</div><div class="sv" id="dash_sc_30h">$22.4</div><div class="ss">→ objetivo $30/h · prom 30h · 448 tk/h</div><div style="font-family:var(--mono);font-size:9px;color:var(--green);margin-top:4px;">StripScore <span id="dash_stripscore">606</span> · ⭐ <span id="dash_rating">4.7</span>/5 privados</div></div>
-    <div class="stat-card"><div class="sl">SC Club de Fans</div><div class="sv" id="dash_sc_fc" style="color:var(--amber)">3</div><div class="ss">→ objetivo 25+ · 200 tk/mes</div></div>
-    <div class="stat-card"><div class="sl">CB Fan Club</div><div class="sv" id="dash_cb_fc" style="color:var(--amber)">2</div><div class="ss">→ objetivo 30+ · activo ✓</div></div>
-    <div class="stat-card"><div class="sl">OF suscriptores</div><div class="sv" id="dash_of_subs" style="color:var(--amber)">2</div><div class="ss">→ objetivo 15 · activado ✓</div></div>
+    <div class="stat-card"><div class="sl">SC ingresos/hora</div><div class="sv" id="dash_sc_30h">$22.4</div><div class="ss">→ objetivo <span id="meta_sc_hora">$30</span>/h · prom 30h</div><div style="font-family:var(--mono);font-size:9px;color:var(--green);margin-top:4px;">StripScore <span id="dash_stripscore">606</span> · ⭐ <span id="dash_rating">4.7</span>/5 privados</div></div>
+    <div class="stat-card"><div class="sl">SC Club de Fans</div><div class="sv" id="dash_sc_fc" style="color:var(--amber)">3</div><div class="ss">→ objetivo <span id="meta_sc_fc">25</span> · 200 tk/mes</div></div>
+    <div class="stat-card"><div class="sl">CB Fan Club</div><div class="sv" id="dash_cb_fc" style="color:var(--amber)">2</div><div class="ss">→ objetivo <span id="meta_cb_fc">30</span> · activo ✓</div></div>
+    <div class="stat-card"><div class="sl">OF suscriptores</div><div class="sv" id="dash_of_subs" style="color:var(--amber)">2</div><div class="ss">→ objetivo <span id="meta_of_subs">15</span> · activado ✓</div></div>
     <div class="stat-card"><div class="sl">Pago semanal SC</div><div class="sv" id="dash_pago_usd">~$290</div><div class="ss" id="dash_pago_detail">5,799 tk · se envía martes · ~$1,160/mes</div></div>
   </div>
 
@@ -3326,6 +3326,14 @@ function show(id) {
   if (btn) btn.classList.add('active');
   window.scrollTo(0, 0);
   if (id === 'cronograma') setTimeout(renderCal, 50);
+  // Al abrir el dashboard, reconstruir KPIs y REDIBUJAR las gráficas: un canvas
+  // oculto (display:none) no se dibuja bien, así que hay que rehacerlo al mostrarlo.
+  if (id === 'dashboard') {
+    setTimeout(() => {
+      try { if (typeof loadDashboardFromReports === 'function') loadDashboardFromReports(); } catch(e){}
+      try { if (typeof renderDashCharts === 'function') renderDashCharts(); } catch(e){}
+    }, 60);
+  }
   // Mobile: close sidebar after nav
   if (isMobile()) { sidebar.classList.remove('open'); toggleBtn.innerHTML='☰'; toggleBtn.style.left='12px'; sidebarOpen=false; }
 }
@@ -9946,22 +9954,68 @@ function _renderCompare(){
 }
 
 // ── 4. PROGRESO HACIA METAS (barras horizontales con % de la meta a 90 días) ──
+// ── METAS PROGRESIVAS ───────────────────────────────────────────────
+// Dado el valor actual y una lista de hitos (escalones), devuelve la meta
+// vigente: el primer escalón que el valor TODAVÍA no ha alcanzado. Cuando se
+// alcanza una meta, automáticamente apunta al siguiente escalón mayor. Si ya
+// se superaron todos los hitos, genera el siguiente múltiplo redondo de `step`.
+function _metaProgresiva(valor, hitos, step){
+  const v = parseFloat(valor) || 0;
+  for (let i = 0; i < hitos.length; i++) {
+    if (v < hitos[i]) return hitos[i];
+  }
+  // superó todos los hitos: siguiente múltiplo redondo por encima del valor
+  const s = step || (hitos.length ? hitos[hitos.length-1] - hitos[hitos.length-2] : 1);
+  return Math.ceil((v + 1) / s) * s;
+}
+// Escalones por métrica (crecientes). Al pasar uno, la meta sube sola al siguiente.
+const _META_ESCALONES = {
+  cb_fans: [5000,10000,15000,20000,25000,30000,40000,50000,75000,100000],
+  sc_fans: [5000,10000,15000,20000,25000,30000,35000,40000,50000,75000,100000],
+  sc_hora: [25,30,35,40,45,50,60,75,100],
+  sc_fc:   [5,10,15,25,50,75,100,150,200],
+  cb_fc:   [5,10,15,25,30,50,75,100,150,200],
+  of_subs: [5,10,15,25,50,75,100,150,200]
+};
+
+// Actualiza el texto "→ objetivo X" de las stat-cards con la meta progresiva vigente.
+function _updateMetaLabels(metas){
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  const byLabel = {};
+  metas.forEach(m => { byLabel[m.label] = m.meta; });
+  if (byLabel['SC $/hora']     != null) set('meta_sc_hora', '$' + Math.round(byLabel['SC $/hora']));
+  if (byLabel['SC Club Fans']  != null) set('meta_sc_fc',   Math.round(byLabel['SC Club Fans']).toLocaleString('es'));
+  if (byLabel['CB Fan Club']   != null) set('meta_cb_fc',   Math.round(byLabel['CB Fan Club']).toLocaleString('es'));
+  if (byLabel['OnlyFans subs'] != null) set('meta_of_subs', Math.round(byLabel['OnlyFans subs']).toLocaleString('es'));
+}
+
 function _renderMetas(){
   const el = document.getElementById('chartMetas');
   if (!el || typeof Chart === 'undefined') return;
-  const txt = id => { const e=document.getElementById(id); return e ? e.textContent : ''; };
-  const parseLive = s => { const n=parseFloat(String(s).replace(/[^\d.]/g,'')); return isNaN(n)?0:n; };
 
-  // metas fijas del sistema (coinciden con los KPIs del dashboard)
+  // Leer los valores ACTUALES de forma determinista desde los reportes
+  // (post-stream, semanal y mensual), igual que el dashboard — no desde el DOM.
+  const cross = (srcs) => { const v = (typeof _latestAcross==='function') ? _latestAcross(srcs) : null; return v===null?0:(parseFloat(v)||0); };
+  const vCbFans = cross([['tm_stream_','cb_total_fans'],['tm_week_','cb_fans_end'],['tm_month_','cb_fans_end']]);
+  const vScFans = cross([['tm_stream_','sc_total_fans'],['tm_week_','sc_fans_end'],['tm_month_','sc_fans_end']]);
+  const vScHora = cross([['tm_stream_','sc_hoy'],['tm_stream_','sc_30h'],['tm_week_','sc_30h'],['tm_month_','sc_30h']]);
+  const vScFc   = cross([['tm_stream_','sc_fc_total'],['tm_week_','sc_fc'],['tm_month_','sc_fc']]);
+  const vCbFc   = cross([['tm_stream_','cb_fc_total'],['tm_week_','cb_fc'],['tm_month_','cb_fc']]);
+  const vOfSubs = cross([['tm_week_','of_total'],['tm_month_','of_total']]);
+
+  // metas PROGRESIVAS (suben solas al alcanzarlas)
   const metas = [
-    { label:'CB seguidores', val:parseLive(txt('dash_cb_fans')), meta:30000, color:DASH_CHART_COLORS.cb },
-    { label:'SC favoritos',  val:parseLive(txt('dash_sc_fans')), meta:35000, color:DASH_CHART_COLORS.sc },
-    { label:'SC $/hora',     val:parseLive(txt('dash_sc_30h')),  meta:35,    color:DASH_CHART_COLORS.fc },
-    { label:'SC Club Fans',  val:parseLive(txt('dash_sc_fc')),   meta:25,    color:DASH_CHART_COLORS.priv },
-    { label:'CB Fan Club',   val:parseLive(txt('dash_cb_fc')),   meta:30,    color:DASH_CHART_COLORS.of },
-    { label:'OnlyFans subs', val:parseLive(txt('dash_of_subs')), meta:15,    color:DASH_CHART_COLORS.sc }
+    { label:'CB seguidores', val:vCbFans, meta:_metaProgresiva(vCbFans, _META_ESCALONES.cb_fans), color:DASH_CHART_COLORS.cb },
+    { label:'SC favoritos',  val:vScFans, meta:_metaProgresiva(vScFans, _META_ESCALONES.sc_fans), color:DASH_CHART_COLORS.sc },
+    { label:'SC $/hora',     val:vScHora, meta:_metaProgresiva(vScHora, _META_ESCALONES.sc_hora), color:DASH_CHART_COLORS.fc },
+    { label:'SC Club Fans',  val:vScFc,   meta:_metaProgresiva(vScFc,   _META_ESCALONES.sc_fc),   color:DASH_CHART_COLORS.priv },
+    { label:'CB Fan Club',   val:vCbFc,   meta:_metaProgresiva(vCbFc,   _META_ESCALONES.cb_fc),   color:DASH_CHART_COLORS.of },
+    { label:'OnlyFans subs', val:vOfSubs, meta:_metaProgresiva(vOfSubs, _META_ESCALONES.of_subs), color:DASH_CHART_COLORS.sc }
   ];
   const pct = metas.map(m => m.meta ? Math.min(Math.round(m.val/m.meta*100),100) : 0);
+
+  // Actualizar también el texto "→ objetivo ..." de las stat-cards del dashboard
+  try { _updateMetaLabels(metas); } catch(e){}
 
   _destroy('metas');
   _dashCharts.metas = new Chart(el, {
