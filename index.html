@@ -755,7 +755,7 @@ p strong{color:var(--text);font-weight:500;}
     <div class="kpi-card">
       <div class="kl">CB Seguidores</div>
       <div class="kn" id="kpi_cb_fans">26,857</div>
-      <div class="kg">→ Meta: 30,000</div>
+      <div class="kg">→ Meta: <span id="kmeta_cb_fans">30,000</span></div>
       <div class="ks"><span class="bi bi-g">creciendo ↑</span></div>
     </div>
     <div class="kpi-card">
@@ -767,13 +767,13 @@ p strong{color:var(--text);font-weight:500;}
     <div class="kpi-card">
       <div class="kl">SC ingresos / hora</div>
       <div class="kn" id="kpi_sc_hoy" style="color:var(--amber)">$22.5</div>
-      <div class="kg">→ Meta: $35 · 450 tk/h</div>
+      <div class="kg">→ Meta: <span id="kmeta_sc_hora">$35</span></div>
       <div class="ks"><span class="bi bi-a">mejorando ↑</span></div>
     </div>
     <div class="kpi-card">
       <div class="kl">SC StripScore</div>
       <div class="kn" id="kpi_sc_stripscore" style="color:var(--green)">606</div>
-      <div class="kg">→ Meta: 1000+</div>
+      <div class="kg">→ Meta: <span id="kmeta_stripscore">1.000</span></div>
       <div class="ks"><span class="bi bi-a">regular</span></div>
     </div>
     <div class="kpi-card">
@@ -785,25 +785,25 @@ p strong{color:var(--text);font-weight:500;}
     <div class="kpi-card">
       <div class="kl">SC favoritos</div>
       <div class="kn" id="kpi_sc_fans">31,352</div>
-      <div class="kg">→ Meta: 35,000</div>
+      <div class="kg">→ Meta: <span id="kmeta_sc_fans">35,000</span></div>
       <div class="ks"><span class="bi bi-g">creciendo ↑</span></div>
     </div>
     <div class="kpi-card">
       <div class="kl">SC Club de Fans</div>
       <div class="kn" id="kpi_sc_fc" style="color:var(--amber)">3 subs</div>
-      <div class="kg">→ Meta: 25 · 200 tk/mes</div>
+      <div class="kg">→ Meta: <span id="kmeta_sc_fc">25</span> · 200 tk/mes</div>
       <div class="ks"><span class="bi bi-a">en construcción</span></div>
     </div>
     <div class="kpi-card">
       <div class="kl">CB Fan Club</div>
       <div class="kn" id="kpi_cb_fc" style="color:var(--amber)">2 subs</div>
-      <div class="kg">→ Meta: 30 · activo ✓</div>
+      <div class="kg">→ Meta: <span id="kmeta_cb_fc">30</span> · activo ✓</div>
       <div class="ks"><span class="bi bi-a">iniciando</span></div>
     </div>
     <div class="kpi-card">
       <div class="kl">OF suscriptores activos</div>
       <div class="kn" id="kpi_of_subs" style="color:var(--amber)">2</div>
-      <div class="kg">→ Meta: 15 · activado ✓</div>
+      <div class="kg">→ Meta: <span id="kmeta_of_subs">15</span> · activado ✓</div>
       <div class="ks"><span class="bi bi-a">iniciando</span></div>
     </div>
     <div class="kpi-card">
@@ -9877,23 +9877,33 @@ function _renderIngresos(){
   if (!el || typeof Chart === 'undefined') return;
   const note = document.getElementById('chartIngresos-note');
 
-  // tomar el reporte semanal más reciente con ingresos; respaldo: diario
-  const weeks = _readReports('tm_week_','desde');
-  const days  = _readReports('tm_stream_','fecha');
-  let src = null, srcLabel = '';
-  for (let i=weeks.length-1;i>=0;i--){ if (_num(weeks[i].sc_total)!==null || _num(weeks[i].cb_tk)!==null){ src=weeks[i]; srcLabel='semana '+_shortDate(weeks[i].desde); break; } }
-  if (!src){ for (let i=days.length-1;i>=0;i--){ if (_num(days[i].sc_total)!==null || _num(days[i].cb_tk)!==null){ src=days[i]; srcLabel=_shortDate(days[i].fecha); break; } } }
+  // Consolidar TODOS los reportes sin doble conteo: se usa el nivel MÁS agregado
+  // disponible. Si hay mensuales, se suman (cubren el periodo completo). Si no,
+  // se suman los semanales. Si solo hay diarios, se suman los diarios. Así la
+  // dona refleja todos los datos cargados sin contar dos veces los mismos ingresos.
+  const months = _readReports('tm_month_','mes');
+  const weeks  = _readReports('tm_week_','desde');
+  const days   = _readReports('tm_stream_','fecha');
+  let rows = [], nivel = '';
+  const tieneIngreso = r => (_num(r.sc_total)!==null || _num(r.cb_tk)!==null || _num(r.of_ing)!==null || _num(r.of_ppv)!==null);
+  if (months.some(tieneIngreso))      { rows = months.filter(tieneIngreso); nivel = rows.length+' mensual'+(rows.length>1?'es':''); }
+  else if (weeks.some(tieneIngreso))  { rows = weeks.filter(tieneIngreso);  nivel = rows.length+' semanal'+(rows.length>1?'es':''); }
+  else if (days.some(tieneIngreso))   { rows = days.filter(tieneIngreso);   nivel = rows.length+' diario'+(rows.length>1?'s':''); }
 
   _destroy('ingresos');
-  if (!src){ if(note) note.textContent=''; return; }
+  if (!rows.length){ if(note) note.textContent=''; return; }
 
-  // Estimar cada fuente en USD
-  const scTotal = _num(src.sc_total) || 0;                       // ya en USD
-  const cbTk    = _num(src.cb_tk) || 0;
-  const cbPrivTk= _num(src.cb_priv_tk) || 0;
-  const cbPublic= Math.max(cbTk - cbPrivTk, 0) * 0.05;           // tokens CB públicos → USD
-  const cbPriv  = cbPrivTk * 0.05;                                // privados CB → USD
-  const ofIng   = _num(src.of_ing) || _num(src.of_ppv) || 0;     // OF (si el reporte lo trae)
+  // Sumar cada fuente en USD a lo largo de todos los reportes del nivel elegido
+  let scTotal=0, cbPublic=0, cbPriv=0, ofIng=0;
+  rows.forEach(src => {
+    const sc = _num(src.sc_total) || 0;          // ya en USD
+    const cbTk = _num(src.cb_tk) || 0;
+    const cbPrivTk = _num(src.cb_priv_tk) || 0;
+    scTotal  += sc;
+    cbPublic += Math.max(cbTk - cbPrivTk, 0) * 0.05;   // CB públicos → USD
+    cbPriv   += cbPrivTk * 0.05;                        // CB privados → USD
+    ofIng    += (_num(src.of_ing) || _num(src.of_ppv) || 0);
+  });
 
   const parts = [
     { label:'SC',            val:+scTotal.toFixed(2),  color:DASH_CHART_COLORS.sc },
@@ -9904,7 +9914,7 @@ function _renderIngresos(){
 
   if (!parts.length){ if(note) note.textContent=''; return; }
   const total = parts.reduce((s,p)=>s+p.val,0);
-  if (note) note.textContent = 'fuente: ' + srcLabel + ' · total ~$' + total.toFixed(0);
+  if (note) note.textContent = 'fuente: ' + nivel + ' · total ~$' + total.toFixed(0);
 
   _dashCharts.ingresos = new Chart(el, {
     type:'doughnut',
@@ -9975,18 +9985,40 @@ const _META_ESCALONES = {
   sc_hora: [25,30,35,40,45,50,60,75,100],
   sc_fc:   [5,10,15,25,50,75,100,150,200],
   cb_fc:   [5,10,15,25,30,50,75,100,150,200],
-  of_subs: [5,10,15,25,50,75,100,150,200]
+  of_subs: [5,10,15,25,50,75,100,150,200],
+  stripscore: [1000,2000,3000,5000,7500,10000,15000,20000]
 };
 
-// Actualiza el texto "→ objetivo X" de las stat-cards con la meta progresiva vigente.
+// Actualiza TODOS los textos de meta con la meta progresiva vigente: tanto el
+// "→ objetivo X" de las stat-cards como el "→ Meta: X" de la sección
+// "Estado actual vs metas a 90 días". Así ambos suben solos al alcanzarlos.
 function _updateMetaLabels(metas){
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   const byLabel = {};
   metas.forEach(m => { byLabel[m.label] = m.meta; });
+  const nf = v => Math.round(v).toLocaleString('es');
+
+  // stat-cards (fila superior del dashboard)
   if (byLabel['SC $/hora']     != null) set('meta_sc_hora', '$' + Math.round(byLabel['SC $/hora']));
-  if (byLabel['SC Club Fans']  != null) set('meta_sc_fc',   Math.round(byLabel['SC Club Fans']).toLocaleString('es'));
-  if (byLabel['CB Fan Club']   != null) set('meta_cb_fc',   Math.round(byLabel['CB Fan Club']).toLocaleString('es'));
-  if (byLabel['OnlyFans subs'] != null) set('meta_of_subs', Math.round(byLabel['OnlyFans subs']).toLocaleString('es'));
+  if (byLabel['SC Club Fans']  != null) set('meta_sc_fc',   nf(byLabel['SC Club Fans']));
+  if (byLabel['CB Fan Club']   != null) set('meta_cb_fc',   nf(byLabel['CB Fan Club']));
+  if (byLabel['OnlyFans subs'] != null) set('meta_of_subs', nf(byLabel['OnlyFans subs']));
+
+  // sección "Estado actual vs metas a 90 días"
+  if (byLabel['CB seguidores'] != null) set('kmeta_cb_fans', nf(byLabel['CB seguidores']));
+  if (byLabel['SC favoritos']  != null) set('kmeta_sc_fans', nf(byLabel['SC favoritos']));
+  if (byLabel['SC $/hora']     != null) set('kmeta_sc_hora', '$' + Math.round(byLabel['SC $/hora']));
+  if (byLabel['SC Club Fans']  != null) set('kmeta_sc_fc',   nf(byLabel['SC Club Fans']));
+  if (byLabel['CB Fan Club']   != null) set('kmeta_cb_fc',   nf(byLabel['CB Fan Club']));
+  if (byLabel['OnlyFans subs'] != null) set('kmeta_of_subs', nf(byLabel['OnlyFans subs']));
+
+  // StripScore progresivo (no está en `metas`; se calcula aquí desde su valor real)
+  const ssVal = (typeof _latestAcross==='function')
+    ? (parseFloat(_latestAcross([['tm_week_','sc_stripscore'],['tm_month_','sc_stripscore']])) || 0)
+    : 0;
+  if (typeof _metaProgresiva === 'function') {
+    set('kmeta_stripscore', nf(_metaProgresiva(ssVal, _META_ESCALONES.stripscore)));
+  }
 }
 
 function _renderMetas(){
