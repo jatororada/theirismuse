@@ -10021,12 +10021,10 @@ function _updateMetaLabels(metas){
   }
 }
 
-function _renderMetas(){
-  const el = document.getElementById('chartMetas');
-  if (!el || typeof Chart === 'undefined') return;
-
-  // Leer los valores ACTUALES de forma determinista desde los reportes
-  // (post-stream, semanal y mensual), igual que el dashboard — no desde el DOM.
+// Calcula las metas progresivas (valor actual + meta vigente) desde los reportes.
+// Se usa tanto para la gráfica de metas como para actualizar los textos, de modo
+// que los objetivos suben solos aunque Chart.js no haya cargado.
+function _computeMetas(){
   const cross = (srcs) => { const v = (typeof _latestAcross==='function') ? _latestAcross(srcs) : null; return v===null?0:(parseFloat(v)||0); };
   const vCbFans = cross([['tm_stream_','cb_total_fans'],['tm_week_','cb_fans_end'],['tm_month_','cb_fans_end']]);
   const vScFans = cross([['tm_stream_','sc_total_fans'],['tm_week_','sc_fans_end'],['tm_month_','sc_fans_end']]);
@@ -10034,9 +10032,7 @@ function _renderMetas(){
   const vScFc   = cross([['tm_stream_','sc_fc_total'],['tm_week_','sc_fc'],['tm_month_','sc_fc']]);
   const vCbFc   = cross([['tm_stream_','cb_fc_total'],['tm_week_','cb_fc'],['tm_month_','cb_fc']]);
   const vOfSubs = cross([['tm_week_','of_total'],['tm_month_','of_total']]);
-
-  // metas PROGRESIVAS (suben solas al alcanzarlas)
-  const metas = [
+  return [
     { label:'CB seguidores', val:vCbFans, meta:_metaProgresiva(vCbFans, _META_ESCALONES.cb_fans), color:DASH_CHART_COLORS.cb },
     { label:'SC favoritos',  val:vScFans, meta:_metaProgresiva(vScFans, _META_ESCALONES.sc_fans), color:DASH_CHART_COLORS.sc },
     { label:'SC $/hora',     val:vScHora, meta:_metaProgresiva(vScHora, _META_ESCALONES.sc_hora), color:DASH_CHART_COLORS.fc },
@@ -10044,9 +10040,16 @@ function _renderMetas(){
     { label:'CB Fan Club',   val:vCbFc,   meta:_metaProgresiva(vCbFc,   _META_ESCALONES.cb_fc),   color:DASH_CHART_COLORS.of },
     { label:'OnlyFans subs', val:vOfSubs, meta:_metaProgresiva(vOfSubs, _META_ESCALONES.of_subs), color:DASH_CHART_COLORS.sc }
   ];
+}
+
+function _renderMetas(){
+  const el = document.getElementById('chartMetas');
+  if (!el || typeof Chart === 'undefined') return;
+
+  const metas = _computeMetas();
   const pct = metas.map(m => m.meta ? Math.min(Math.round(m.val/m.meta*100),100) : 0);
 
-  // Actualizar también el texto "→ objetivo ..." de las stat-cards del dashboard
+  // Actualizar también los textos de meta (stat-cards y sección 90 días)
   try { _updateMetaLabels(metas); } catch(e){}
 
   _destroy('metas');
@@ -10056,9 +10059,17 @@ function _renderMetas(){
       datasets:[{ data: pct, backgroundColor: metas.map(m=>m.color), borderRadius:4, borderSkipped:false,
                   // barra de fondo gris hasta 100 mediante grace: usamos max 100
                   }] },
-    options: _baseOpts({ indexAxis:'y', plugins:{ legend:{display:false},
-      tooltip:{ backgroundColor:'#21222d', borderColor:'#3a3b4a', borderWidth:1, titleColor:'#a9dfd8', bodyColor:'#ffffff', padding:10, cornerRadius:6,
-        callbacks:{ label:function(c){ const m=metas[c.dataIndex]; return ' '+c.parsed.x+'% · '+m.val.toLocaleString('es')+' de '+m.meta.toLocaleString('es'); } } } },
+    options: _baseOpts({ indexAxis:'y',
+      // En barras horizontales el tooltip debe seguir la barra bajo el cursor
+      // (su posición vertical), no la X. 'index' causaba que al pasar por una
+      // barra mostrara los datos de otra. 'nearest' en eje Y lo corrige.
+      interaction:{ mode:'nearest', axis:'y', intersect:true },
+      plugins:{ legend:{display:false},
+      tooltip:{ mode:'nearest', axis:'y', intersect:true,
+        backgroundColor:'#21222d', borderColor:'#3a3b4a', borderWidth:1, titleColor:'#a9dfd8', bodyColor:'#ffffff', padding:10, cornerRadius:6,
+        callbacks:{
+          title:function(items){ return items.length ? metas[items[0].dataIndex].label : ''; },
+          label:function(c){ const m=metas[c.dataIndex]; return ' '+c.parsed.x+'% · '+m.val.toLocaleString('es')+' de '+m.meta.toLocaleString('es'); } } } },
       scales:{
         x:{ beginAtZero:true, max:100, grid:{color:DASH_CHART_COLORS.grid,drawBorder:false}, ticks:{color:DASH_CHART_COLORS.tick,font:{family:"'DM Mono',monospace",size:9},callback:v=>v+'%'} },
         y:{ grid:{display:false,drawBorder:false}, ticks:{color:DASH_CHART_COLORS.txt,font:{family:"'DM Sans',sans-serif",size:11}} }
@@ -10227,6 +10238,13 @@ function loadDashboardFromReports() {
     setChange('dash_cb_fans', cbNew);
     setChange('dash_sc_fans', scNew);
   } catch(e) { console.error('loadDashboardFromReports:', e); }
+  // Actualizar los textos de meta progresiva (stat-cards y sección 90 días),
+  // SIEMPRE, aunque Chart.js no haya cargado (no depende de las gráficas).
+  try {
+    if (typeof _computeMetas === 'function' && typeof _updateMetaLabels === 'function') {
+      _updateMetaLabels(_computeMetas());
+    }
+  } catch(e) { console.error('metas labels:', e); }
   // Redibujar las gráficas con los datos ya actualizados.
   try { if (typeof renderDashCharts === 'function') renderDashCharts(); } catch(e) { console.error('charts:', e); }
 }
