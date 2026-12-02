@@ -1745,9 +1745,9 @@ p strong{color:var(--text);font-weight:500;}
 <div class="panel" id="panel-fanclub">
   <div class="eyebrow">monetización · ingreso pasivo</div>
   <h1 class="page-title">Club de Fans<br><em>CB + Stripchat</em></h1>
-  <p>El Club de Fans en ambas plataformas es tu canal de ingreso recurrente más subutilizado. Con 26,759 seguidores en CB y 31,176 favoritos en SC, una conversión del 0.1% ya serían más de 50 suscriptores combinados.</p>
+  <p>El Club de Fans en ambas plataformas es tu canal de ingreso recurrente más subutilizado. Con <span id="fc_cb_fans">26,759</span> seguidores en CB y <span id="fc_sc_fans">31,176</span> favoritos en SC, una conversión del 0.1% ya serían más de <span id="fc_conv_combinada">50</span> suscriptores combinados.</p>
 
-  <div class="alert alert-danger"><strong>Estado actual — crítico</strong>CB Fan Club: sin actividad registrada. SC Fan Club: 3 suscriptores a 100 tk (~$5/mes). Con las audiencias que tienes, esto es el problema de conversión más grande del sistema.</div>
+  <div class="alert alert-danger"><strong>Estado actual</strong>CB Fan Club: <span id="fc_cb_estado">sin actividad registrada</span>. SC Fan Club: <span id="fc_sc_estado">3 suscriptores</span>. Con las audiencias que tienes, el Club de Fans es tu mayor oportunidad de ingreso pasivo.</div>
 
   <hr class="section-div">
 
@@ -1765,8 +1765,8 @@ p strong{color:var(--text);font-weight:500;}
     <div style="background:rgba(169,223,216,.05);border:1px solid rgba(169,223,216,.2);border-radius:8px;padding:16px;">
       <div style="font-family:var(--mono);font-size:11px;font-weight:500;color:var(--gold);margin-bottom:10px;">● POR QUÉ ACTIVARLO YA</div>
       <div style="font-size:12.5px;color:var(--text2);line-height:1.7;">
-        26,759 seguidores en CB. Si el <strong style="color:var(--text)">0.1%</strong> se suscribe al Fan Club → <strong style="color:var(--gold)">26 suscriptores</strong><br>
-        Si el <strong style="color:var(--text)">0.5%</strong> se suscribe → <strong style="color:var(--gold)">133 suscriptores</strong><br><br>
+        <span id="fc_cb_fans2">26,759</span> seguidores en CB. Si el <strong style="color:var(--text)">0.1%</strong> se suscribe al Fan Club → <strong style="color:var(--gold)"><span id="fc_cb_01">26</span> suscriptores</strong><br>
+        Si el <strong style="color:var(--text)">0.5%</strong> se suscribe → <strong style="color:var(--gold)"><span id="fc_cb_05">133</span> suscriptores</strong><br><br>
         Es ingreso que entra cada mes sin hacer nada extra. El Fan Club es pasivo — no requiere tiempo adicional de stream.
       </div>
     </div>
@@ -1789,17 +1789,25 @@ p strong{color:var(--text);font-weight:500;}
     </div></div>
   </div>
 
-  <h3>Scripts para mencionar Fan Club CB en stream</h3>
-  <div class="script-box" data-label="Mención CB — 1">"Fan Club members — you have something waiting in your DMs this week 💛 If you're not a member yet, it's [X] tokens a month and worth every one. Badge shows in chat so everyone knows."</div>
-  <div class="script-box" data-label="Mención CB — 2">"Quick reminder — Fan Club gives you access to my show recordings + priority if you ever want a private. Link is right here on my profile 🖤"</div>
-  <div class="script-box" data-label="Mención CB — después de goal">"Thank you for hitting that goal 🔥 Fan Club members are getting the full recording of tonights show — join before I close it this week."</div>
+  <h3>Scripts para promocionar Fan Club CB en sala — venta</h3>
+  <p style="font-size:12.5px;color:var(--text3);margin-bottom:10px;">Scripts completos para vender el Fan Club en vivo: enganchar, dar valor y cerrar. Úsalos en los momentos de más gente en sala (después de un goal o de un privado).</p>
+  <div class="script-box" data-label="CB venta — pitch completo">"Okay let's talk Fan Club for a second 💛 For [X] tokens a month you get the full recording of every show I do, priority if you ever want a private, and an exclusive badge so everyone in chat knows you're a VIP. That's less than the price of one private — and it's every single week. Link is right here on my profile, join us 🖤"</div>
+  <div class="script-box" data-label="CB venta — valor / comparación">"Think about it this way — one private with me is [tarifa] tokens. Fan Club is [X] tokens for the WHOLE month: every show recording, priority access, exclusive content in your DMs. It pays for itself the first week. Tap the Fan Club button on my profile 💛"</div>
+  <div class="script-box" data-label="CB venta — escasez / primeros miembros">"I'm giving the first 10 Fan Club members a personal welcome gift in their DMs — a photo you won't see anywhere else 🔥 Spots are filling up. If you want in, now's the moment. Fan Club button, top of my profile."</div>
+  <div class="script-box" data-label="CB venta — social proof">"Welcome to the Fan Club [nombre] 💛 That's [n] members now getting the recordings and priority. If you've been thinking about it — this is your sign. Join them, link's on my profile."</div>
+
+  <h3>Recordatorios cortos — Fan Club CB</h3>
+  <div class="script-box" data-label="CB corto — 1">"Fan Club members — something's waiting in your DMs this week 💛 Not a member yet? [X] tokens a month, link on my profile."</div>
+  <div class="script-box" data-label="CB corto — 2">"Quick reminder — Fan Club = show recordings + private priority. Right here on my profile 🖤"</div>
+  <div class="script-box" data-label="CB corto — después de goal">"Thank you for that goal 🔥 Fan Club members get the full recording of tonight's show — join before I close it this week."</div>
+  <div class="script-box" data-label="CB corto — cierre de stream">"Before I go — Fan Club is [X] tokens a month and you get everything from tonight plus every show after. See you inside 💛"</div>
 
   <hr class="section-div">
 
   <!-- SC FAN CLUB -->
   <h2>Club de Fans SC</h2>
 
-  <div class="alert alert-warn"><strong>31,176 favoritos · 3 suscriptores — conversión de 0.01%</strong>El problema no es el precio ni el contenido — es que no se menciona suficiente en stream. 3 menciones mínimo por stream en SC, con beneficios concretos cada vez. Sin menciones → sin conversión.</div>
+  <div class="alert alert-warn"><strong><span id="fc_sc_fans2">31,176</span> favoritos · <span id="fc_sc_subs2">3</span> suscriptores</strong>El problema no es el precio ni el contenido — es que no se menciona suficiente en stream. 3 menciones mínimo por stream en SC, con beneficios concretos cada vez. Sin menciones → sin conversión.</div>
 
   <div class="dual-grid">
     <div class="dual-sc">
@@ -1823,10 +1831,18 @@ p strong{color:var(--text);font-weight:500;}
     </div>
   </div>
 
-  <h3>Scripts para mencionar Fan Club SC en stream</h3>
-  <div class="script-box" data-label="Mención SC — 1">"Fan Club members — you're getting the recording of tonights ticket show in your DMs. If you're not a member yet, it's [precio] tokens a month right here on Stripchat 💜"</div>
-  <div class="script-box" data-label="Mención SC — 2">"Quick Fan Club reminder — members get the Saturday show details first, before I announce it publicly. You always know what's coming 🖤"</div>
-  <div class="script-box" data-label="Mención SC — después de privado">"Thanks for the private 💛 Fan Club gives you priority access for privates every week — link right here on my SC profile."</div>
+  <h3>Scripts para promocionar Club de Fans SC en sala — venta</h3>
+  <p style="font-size:12.5px;color:var(--text3);margin-bottom:10px;">Scripts completos para vender el Club de Fans en vivo en Stripchat. La clave en SC: mencionar siempre un beneficio concreto y el precio.</p>
+  <div class="script-box" data-label="SC venta — pitch completo">"Let me tell you what the Club de Fans gets you 💜 For [precio] tokens a month: the recording of my weekly ticket show, the Saturday show details BEFORE I announce them publicly, priority in the private queue, and an exclusive badge in chat. One subscription, everything — right here on my Stripchat profile."</div>
+  <div class="script-box" data-label="SC venta — valor / comparación">"Quick math — one private is [tarifa] tokens. The Club de Fans is [precio] tokens for the entire month: ticket show recordings, early show details, private priority. It's the best deal I offer. Tap Club de Fans on my profile 💜"</div>
+  <div class="script-box" data-label="SC venta — exclusividad">"Club de Fans members always know what's coming before anyone else — Saturday show details, special sessions, everything first 🔥 Plus the ticket show recording every week. [precio] tokens a month, link's on my profile."</div>
+  <div class="script-box" data-label="SC venta — social proof">"Welcome to the Club de Fans [nombre] 💜 Members are getting the recordings and the early access. If you want the same, it's [precio] tokens a month — join us, link on my Stripchat profile."</div>
+
+  <h3>Recordatorios cortos — Club de Fans SC</h3>
+  <div class="script-box" data-label="SC corto — 1">"Club de Fans members — tonight's ticket show recording is coming to your DMs 💜 Not in yet? [precio] tokens a month on my profile."</div>
+  <div class="script-box" data-label="SC corto — 2">"Quick reminder — Club de Fans gets you the Saturday show details first, before anyone 🖤"</div>
+  <div class="script-box" data-label="SC corto — después de privado">"Thanks for the private 💛 Club de Fans gives you priority for privates every week — link on my SC profile."</div>
+  <div class="script-box" data-label="SC corto — cierre de stream">"Before I go — Club de Fans is [precio] tokens a month: ticket recordings + early access to everything. See you inside 💜"</div>
 
   <hr class="section-div">
 
@@ -1835,8 +1851,8 @@ p strong{color:var(--text);font-weight:500;}
   <table class="dtable">
     <thead><tr><th>Aspecto</th><th>Fan Club CB</th><th>Club de Fans SC</th></tr></thead>
     <tbody>
-      <tr><td>Estado actual</td><td style="color:var(--rose)">Sin activar</td><td style="color:var(--rose)">3 suscriptores</td></tr>
-      <tr><td>Audiencia disponible</td><td>26,759 seguidores</td><td>31,176 favoritos</td></tr>
+      <tr><td>Estado actual</td><td id="fc_tbl_cb_estado" style="color:var(--rose)">Sin activar</td><td id="fc_tbl_sc_estado" style="color:var(--rose)">3 suscriptores</td></tr>
+      <tr><td>Audiencia disponible</td><td id="fc_tbl_cb_fans">26,759 seguidores</td><td id="fc_tbl_sc_fans">31,176 favoritos</td></tr>
       <tr><td>Precio recomendado</td><td>200 tk/mes (~$10)</td><td>200 tk/mes (~$10)</td></tr>
       <tr><td>Menciones por stream</td><td>2–3 veces</td><td>2–3 veces</td></tr>
       <tr><td>Beneficio ancla</td><td>Grabación del show semanal</td><td>Detalles del show antes del anuncio público + grabación ticket show</td></tr>
@@ -2411,15 +2427,15 @@ CB & SC — let's end 2026 together 💜🖤</div>
     <thead><tr><th>Métrica</th><th>Actual</th><th style="color:var(--rose)">🔴 Rojo</th><th style="color:var(--amber)">🟡 Amarillo</th><th style="color:var(--green)">🟢 Verde</th><th>Acción si rojo</th></tr></thead>
     <tbody>
       <tr><td>Viewers CB promedio</td><td>22 <span style="font-size:10px;color:var(--text3)">(peak vie 41 · máx 252)</span></td><td style="color:var(--rose)">&lt; 20</td><td style="color:var(--amber)">20–60</td><td style="color:var(--green)">60+</td><td>Cambiar room title · activar goal corto</td></tr>
-      <tr><td>SC ingresos / hora</td><td style="color:var(--amber)">$23.3</td><td style="color:var(--rose)">&lt; $15</td><td style="color:var(--amber)">$15–$30</td><td style="color:var(--green)">$30+</td><td>Anunciar privados disponibles · upsell Club</td></tr>
-      <tr><td>OF suscriptores activos</td><td style="color:var(--amber)">2</td><td style="color:var(--rose)">0–3</td><td style="color:var(--amber)">4–15</td><td style="color:var(--green)">15+</td><td>Activar OF esta semana — prioridad 1</td></tr>
+      <tr><td>SC ingresos / hora</td><td id="kpit_sc_hora" style="color:var(--amber)">$23.3</td><td style="color:var(--rose)">&lt; $15</td><td style="color:var(--amber)">$15–$30</td><td style="color:var(--green)">$30+</td><td>Anunciar privados disponibles · upsell Club</td></tr>
+      <tr><td>OF suscriptores activos</td><td id="kpit_of_subs" style="color:var(--amber)">2</td><td style="color:var(--rose)">0–3</td><td style="color:var(--amber)">4–15</td><td style="color:var(--green)">15+</td><td>Activar OF esta semana — prioridad 1</td></tr>
       <tr><td>OF conversión de visitas</td><td style="color:var(--amber)">~1%</td><td style="color:var(--rose)">&lt; 1%</td><td style="color:var(--amber)">1–3%</td><td style="color:var(--green)">3%+</td><td>Subir contenido mínimo viable a OF</td></tr>
-      <tr><td>SC Club de Fans</td><td style="color:var(--amber)">3</td><td style="color:var(--rose)">&lt; 5</td><td style="color:var(--amber)">5–15</td><td style="color:var(--green)">15+</td><td>Mencionar Club 2x por stream esta semana</td></tr>
-      <tr><td>CB Fan Club</td><td style="color:var(--amber)">2</td><td style="color:var(--rose)">0–5</td><td style="color:var(--amber)">5–20</td><td style="color:var(--green)">20+</td><td>Activar Fan Club CB esta semana — precio 200 tk</td></tr>
-      <tr><td>Ingreso mensual SC estimado</td><td style="color:var(--green)">~$1,160</td><td style="color:var(--rose)">&lt; $150</td><td style="color:var(--amber)">$150–$350</td><td style="color:var(--green)">$350+</td><td>Escalar OF + subir Club de Fans a 10+ subs</td></tr>
-      <tr><td>Streams por mes</td><td>—</td><td style="color:var(--rose)">&lt; 15</td><td style="color:var(--amber)">15–20</td><td style="color:var(--green)">20+</td><td>Revisar si R1 se está cumpliendo</td></tr>
+      <tr><td>SC Club de Fans</td><td id="kpit_sc_fc" style="color:var(--amber)">3</td><td style="color:var(--rose)">&lt; 5</td><td style="color:var(--amber)">5–15</td><td style="color:var(--green)">15+</td><td>Mencionar Club 2x por stream esta semana</td></tr>
+      <tr><td>CB Fan Club</td><td id="kpit_cb_fc" style="color:var(--amber)">2</td><td style="color:var(--rose)">0–5</td><td style="color:var(--amber)">5–20</td><td style="color:var(--green)">20+</td><td>Activar Fan Club CB esta semana — precio 200 tk</td></tr>
+      <tr><td>Ingreso mensual SC estimado</td><td id="kpit_ing_mes" style="color:var(--green)">~$1,160</td><td style="color:var(--rose)">&lt; $150</td><td style="color:var(--amber)">$150–$350</td><td style="color:var(--green)">$350+</td><td>Escalar OF + subir Club de Fans a 10+ subs</td></tr>
+      <tr><td>Streams por mes</td><td id="kpit_streams">—</td><td style="color:var(--rose)">&lt; 15</td><td style="color:var(--amber)">15–20</td><td style="color:var(--green)">20+</td><td>Revisar si R1 se está cumpliendo</td></tr>
       <tr><td>Posts en redes / semana</td><td>—</td><td style="color:var(--rose)">&lt; 5</td><td style="color:var(--amber)">5–10</td><td style="color:var(--green)">10+</td><td>Activar recordatorios de publicación diaria</td></tr>
-      <tr><td>Nuevos seguidores CB / mes</td><td>—</td><td style="color:var(--rose)">&lt; 200</td><td style="color:var(--amber)">200–500</td><td style="color:var(--green)">500+</td><td>Mejorar room title · publicar más teasers</td></tr>
+      <tr><td>Nuevos seguidores CB / mes</td><td id="kpit_cb_new">—</td><td style="color:var(--rose)">&lt; 200</td><td style="color:var(--amber)">200–500</td><td style="color:var(--green)">500+</td><td>Mejorar room title · publicar más teasers</td></tr>
       <tr><td>CB rank global</td><td>—</td><td style="color:var(--rose)">&gt; 1000</td><td style="color:var(--amber)">500–1000</td><td style="color:var(--green)">&lt; 500</td><td>Más tiempo en vivo · shows más constantes</td></tr>
     </tbody>
   </table>
@@ -3333,6 +3349,10 @@ function show(id) {
       try { if (typeof loadDashboardFromReports === 'function') loadDashboardFromReports(); } catch(e){}
       try { if (typeof renderDashCharts === 'function') renderDashCharts(); } catch(e){}
     }, 60);
+  }
+  // Al abrir una sección con cifras reales, refrescarlas desde los reportes.
+  if (id === 'fanclub' || id === 'kpis' || id === 'onlyfans' || id === 'embudo' || id === 'privados' || id === 'privados-cb') {
+    setTimeout(() => { try { if (typeof updateSeccionesFromReports === 'function') updateSeccionesFromReports(); } catch(e){} }, 60);
   }
   // Mobile: close sidebar after nav
   if (isMobile()) { sidebar.classList.remove('open'); toggleBtn.innerHTML='☰'; toggleBtn.style.left='12px'; sidebarOpen=false; }
@@ -10245,8 +10265,65 @@ function loadDashboardFromReports() {
       _updateMetaLabels(_computeMetas());
     }
   } catch(e) { console.error('metas labels:', e); }
+  // Actualizar las cifras de las secciones del menú (Club de Fans, KPIs, etc.)
+  try { if (typeof updateSeccionesFromReports === 'function') updateSeccionesFromReports(); } catch(e) { console.error('secciones:', e); }
   // Redibujar las gráficas con los datos ya actualizados.
   try { if (typeof renderDashCharts === 'function') renderDashCharts(); } catch(e) { console.error('charts:', e); }
+}
+
+// ── ACTUALIZAR CIFRAS DE LAS SECCIONES DEL MENÚ DESDE LOS REPORTES ───
+// Rellena los datos reales (seguidores, suscriptores de fan club, ingresos,
+// etc.) de las secciones Club de Fans, KPIs y rangos, con el valor más reciente
+// de los reportes post-stream / semanal / mensual. No toca los ejemplos
+// ilustrativos ni las tarifas fijas (eso es contenido de guía, no datos).
+function updateSeccionesFromReports(){
+  try {
+    const setTxt = (id, v) => { const e = document.getElementById(id); if (e && v !== null && v !== undefined && String(v).trim() !== '') e.textContent = v; };
+    const nf = v => parseInt(v).toLocaleString('es');
+    const cross = (srcs) => { const v = (typeof _latestAcross==='function') ? _latestAcross(srcs) : null; return (v===null||v===undefined||String(v).trim()==='') ? null : v; };
+
+    // Valores reales desde reportes
+    const cbFans = cross([['tm_stream_','cb_total_fans'],['tm_week_','cb_fans_end'],['tm_month_','cb_fans_end']]);
+    const scFans = cross([['tm_stream_','sc_total_fans'],['tm_week_','sc_fans_end'],['tm_month_','sc_fans_end']]);
+    const cbFc   = cross([['tm_stream_','cb_fc_total'],['tm_week_','cb_fc'],['tm_month_','cb_fc']]);
+    const scFc   = cross([['tm_stream_','sc_fc_total'],['tm_week_','sc_fc'],['tm_month_','sc_fc']]);
+    const ofSubs = cross([['tm_week_','of_total'],['tm_month_','of_total']]);
+    const scHora = cross([['tm_stream_','sc_hoy'],['tm_stream_','sc_30h'],['tm_week_','sc_30h'],['tm_month_','sc_30h']]);
+    const cbNewMes = cross([['tm_month_','__none__']]); // no existe campo directo; se deja —
+    const streamsMes = cross([['tm_month_','streams']]);
+    const pagoMes = cross([['tm_month_','sc_pagos_usd']]);
+
+    // ── Sección Club de Fans ──
+    if (cbFans !== null) { setTxt('fc_cb_fans', nf(cbFans)); setTxt('fc_cb_fans2', nf(cbFans)); setTxt('fc_tbl_cb_fans', nf(cbFans) + ' seguidores');
+      setTxt('fc_cb_01', Math.round(parseInt(cbFans)*0.001).toLocaleString('es'));
+      setTxt('fc_cb_05', Math.round(parseInt(cbFans)*0.005).toLocaleString('es')); }
+    if (scFans !== null) { setTxt('fc_sc_fans', nf(scFans)); setTxt('fc_sc_fans2', nf(scFans)); setTxt('fc_tbl_sc_fans', nf(scFans) + ' favoritos'); }
+    // conversión combinada 0.1% de (cb+sc)
+    if (cbFans !== null && scFans !== null) {
+      const comb = Math.round((parseInt(cbFans)+parseInt(scFans))*0.001);
+      setTxt('fc_conv_combinada', comb.toLocaleString('es'));
+    }
+    // Estado de cada fan club (nº de subs real)
+    const cbFcN = cbFc !== null ? parseInt(cbFc) : null;
+    const scFcN = scFc !== null ? parseInt(scFc) : null;
+    const estadoTxt = (n, plat) => {
+      if (n === null) return null;
+      if (n <= 0) return 'sin activar';
+      return n + (n === 1 ? ' suscriptor' : ' suscriptores');
+    };
+    if (cbFcN !== null) { const t = estadoTxt(cbFcN); setTxt('fc_cb_estado', t); setTxt('fc_tbl_cb_estado', cbFcN<=0?'Sin activar':t); }
+    if (scFcN !== null) { const t = estadoTxt(scFcN); setTxt('fc_sc_estado', t); setTxt('fc_sc_subs2', scFcN); setTxt('fc_tbl_sc_estado', cbFcN===null?t:(scFcN<=0?'Sin activar':t)); }
+
+    // ── Sección KPIs y rangos (columna "Actual") ──
+    if (scHora !== null) setTxt('kpit_sc_hora', '$' + parseFloat(scHora).toFixed(1));
+    if (ofSubs !== null) setTxt('kpit_of_subs', parseInt(ofSubs));
+    if (scFcN !== null)  setTxt('kpit_sc_fc', scFcN);
+    if (cbFcN !== null)  setTxt('kpit_cb_fc', cbFcN);
+    if (pagoMes !== null) setTxt('kpit_ing_mes', '~$' + Math.round(parseFloat(pagoMes)).toLocaleString('es'));
+    if (streamsMes !== null) setTxt('kpit_streams', parseInt(streamsMes));
+    const cbNew = cross([['tm_stream_','cb_new_fans']]);
+    if (cbNew !== null) setTxt('kpit_cb_new', '+' + parseInt(cbNew));
+  } catch(e) { console.error('updateSeccionesFromReports:', e); }
 }
 
 
