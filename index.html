@@ -873,6 +873,13 @@ p strong{color:var(--text);font-weight:500;}
     <div class="leg-item"><div class="leg-dot" style="background:var(--gold)"></div>Redes sociales</div>
     <div class="leg-item"><div class="leg-dot" style="background:var(--text3)"></div>Descanso</div>
   </div>
+
+  <!-- ══ GUÍA DE ACTIVIDADES ══ -->
+  <div style="margin-top:24px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px 20px;">
+    <div style="font-family:var(--serif);font-size:16px;color:var(--gold);margin-bottom:4px;">Qué es cada actividad</div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:14px;">Referencia rápida de las actividades que aparecen en el plan de cada día: qué son, para qué sirven y qué preparar.</div>
+    <div id="actGuideGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;"></div>
+  </div>
 </div>
 
 <!-- ═══ REGLAS ═══ -->
@@ -2021,6 +2028,7 @@ p strong{color:var(--text);font-weight:500;}
     <div class="show-card"><div class="sct" style="color:var(--amber)">⭐ Premium · hielo</div><div class="scn">Icy Tease &amp; Melt</div><div class="scp">PPV: $15–$20 · Prep: 15 min</div></div>
     <div class="show-card"><div class="sct" style="color:var(--amber)">⭐ Premium · espuma</div><div class="scn">Bubble Bath &amp; Foam</div><div class="scp">PPV: $15–$20 · Prep: 30 min</div></div>
     <div class="show-card"><div class="sct" style="color:var(--amber)">⭐ Premium · crema</div><div class="scn">Body Paint &amp; Cream</div><div class="scp">PPV: $15–$20 · Prep: 25 min</div></div>
+    <div class="show-card"><div class="sct" style="color:var(--amber)">⭐ Premium · líquidos</div><div class="scn">Drip Tease</div><div class="scp">PPV: $15–$20 · Prep: 15 min</div></div>
   </div>
 
   <h3>Shows intermedios (viernes · jueves)</h3>
@@ -3359,7 +3367,7 @@ function show(id) {
   const btn = [...navItems].find(n => n.getAttribute('onclick')?.includes("'" + id + "'"));
   if (btn) btn.classList.add('active');
   window.scrollTo(0, 0);
-  if (id === 'cronograma') setTimeout(renderCal, 50);
+  if (id === 'cronograma') { setTimeout(renderCal, 50); try { if (typeof renderActivityGuide === 'function') renderActivityGuide(); } catch(e){} }
   // Al abrir el dashboard, reconstruir KPIs y REDIBUJAR las gráficas: un canvas
   // oculto (display:none) no se dibuja bien, así que hay que rehacerlo al mostrarlo.
   if (id === 'dashboard') {
@@ -3859,7 +3867,127 @@ function pickPoolShow(wd, dayOfYear, y, m, d) {
   // For Wed: offset by 3 so it doesn't match Tue's show that week
   const offset = (wd === 3) ? 3 : 0;
 
-  return SHOW_POOL_FULL[ idxs[(weekNum + offset) % idxs.length] ];
+  // Elección base determinista (como siempre)
+  let baseIdx = idxs[(weekNum + offset) % idxs.length];
+
+  // ── CAPA ANTI-REPETICIÓN CON MEMORIA ──────────────────────────────
+  // Si el show elegido (o su "familia" temática, p.ej. cuerdas) se usó hace
+  // muy poco, se sustituye por la mejor alternativa del pool de ese día que
+  // lleve más tiempo sin salir. Mantiene variedad sin perder shows buenos.
+  try {
+    if (y && m !== undefined && d && typeof _themeHistory === 'function') {
+      const chosen = _pickWithMemory(idxs, baseIdx, wd, y, m, d);
+      if (chosen !== null && chosen !== undefined) baseIdx = chosen;
+    }
+  } catch(e) {}
+
+  return SHOW_POOL_FULL[ baseIdx ];
+}
+
+// La "familia" temática de un show, para no repetir variantes muy parecidas
+// en días cercanos (p.ej. todas las de cuerdas: Shibari / Among Rope / Silk ties).
+function _showFamily(idx) {
+  const s = SHOW_POOL_FULL[idx];
+  const name = (s && (s.show || s.title || s.name) ? (s.show || s.title || s.name) : String(idx)).toLowerCase();
+  if (name.includes('rope') || name.includes('shibari') || name.includes('ties') || name.includes('cuerda') || name.includes('bondage')) return 'bondage';
+  if (name.includes('oil') || name.includes('aceite') || name.includes('wet') || name.includes('honey') || name.includes('wax') || name.includes('cream') || name.includes('foam') || name.includes('bath') || name.includes('ice') || name.includes('icy')) return 'liquids';
+  if (name.includes('lingerie') || name.includes('bodysuit') || name.includes('mesh') || name.includes('fishnet') || name.includes('dress') || name.includes('heels') || name.includes('stocking')) return 'lingerie';
+  if (name.includes('stretch') || name.includes('flex') || name.includes('yoga') || name.includes('dance') || name.includes('silhouette')) return 'movement';
+  if (name.includes('nude') || name.includes('strip') || name.includes('topless') || name.includes('natural')) return 'nude';
+  return 'other';
+}
+
+// Nombre identificador de un show (para el historial)
+function _showName(idx) {
+  const s = SHOW_POOL_FULL[idx];
+  return s ? (s.show || s.title || s.name || String(idx)) : String(idx);
+}
+
+// Lee/parsea el historial de temáticas usadas desde _store: { 'YYYY-MM-DD': 'Nombre del show' }
+function _themeHistory() {
+  try {
+    const raw = (typeof _store !== 'undefined') ? _store.getItem('tm_theme_history') : null;
+    return raw ? JSON.parse(raw) : {};
+  } catch(e) { return {}; }
+}
+
+// Guarda en el historial qué show se mostró en una fecha (persistente en _store/nube)
+function _recordTheme(dateStr, showName) {
+  try {
+    if (typeof _store === 'undefined' || !dateStr || !showName) return;
+    const h = _themeHistory();
+    if (h[dateStr] === showName) return; // sin cambios
+    h[dateStr] = showName;
+    // Podar: conservar solo los últimos ~120 días para no crecer sin límite
+    const keys = Object.keys(h).sort();
+    if (keys.length > 120) { keys.slice(0, keys.length - 120).forEach(k => delete h[k]); }
+    _store.setItem('tm_theme_history', JSON.stringify(h));
+  } catch(e) {}
+}
+
+// Días transcurridos entre dos fechas YYYY-MM-DD (aprox, por días de calendario)
+function _daysBetween(a, b) {
+  try {
+    const da = new Date(a + 'T00:00:00'), db = new Date(b + 'T00:00:00');
+    return Math.round((db - da) / 86400000);
+  } catch(e) { return 9999; }
+}
+
+// Elige el índice evitando repetir el show o su familia en días cercanos.
+// MIN_SAME = días mínimos antes de repetir el MISMO show.
+// MIN_FAMILY = días mínimos antes de repetir la misma FAMILIA temática.
+function _pickWithMemory(idxs, baseIdx, wd, y, m, d) {
+  const MIN_SAME = 21;   // mismo show: no antes de 3 semanas
+  const MIN_FAMILY = 4;  // misma familia: no en días consecutivos ni muy cercanos
+  const dateStr = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const hist = _themeHistory();
+
+  // Última vez que se usó cada show y cada familia (en días hacia atrás desde hoy)
+  const lastSame = {};    // showName -> días desde la última vez
+  const lastFamily = {};  // familia -> días desde la última vez
+  Object.keys(hist).forEach(k => {
+    const gap = _daysBetween(k, dateStr);
+    if (gap <= 0 || gap > 90) return; // solo pasado reciente
+    const nm = hist[k];
+    if (lastSame[nm] === undefined || gap < lastSame[nm]) lastSame[nm] = gap;
+    // familia a partir del nombre
+    let fam = 'other';
+    for (let i = 0; i < SHOW_POOL_FULL.length; i++) { if (_showName(i) === nm) { fam = _showFamily(i); break; } }
+    if (lastFamily[fam] === undefined || gap < lastFamily[fam]) lastFamily[fam] = gap;
+  });
+
+  // Puntúa un candidato: penaliza repetir show reciente y familia reciente.
+  // Mayor puntuación = mejor (más fresco). Conserva el orden del pool como desempate
+  // para no perder la rotación determinista ni los shows de buen rendimiento.
+  const score = (idx, orderPos) => {
+    const nm = _showName(idx);
+    const fam = _showFamily(idx);
+    let sc = 0;
+    const gSame = lastSame[nm];
+    const gFam = lastFamily[fam];
+    if (gSame === undefined) sc += 1000; else if (gSame >= MIN_SAME) sc += 500; else sc += gSame * 5; // cuanto más viejo, mejor
+    if (gFam === undefined) sc += 300; else if (gFam >= MIN_FAMILY) sc += 150; else sc += gFam * 10;
+    // leve preferencia por la elección base (mantiene variedad semanal estable)
+    if (idx === baseIdx) sc += 20;
+    // desempate estable por posición en el pool del día
+    sc -= orderPos * 0.1;
+    return sc;
+  };
+
+  // Si la elección base ya es suficientemente fresca, úsala (no forzar cambios)
+  const baseName = _showName(baseIdx);
+  const baseFam = _showFamily(baseIdx);
+  const baseOkSame = (lastSame[baseName] === undefined) || (lastSame[baseName] >= MIN_SAME);
+  const baseOkFam = (lastFamily[baseFam] === undefined) || (lastFamily[baseFam] >= MIN_FAMILY);
+  if (baseOkSame && baseOkFam) return baseIdx;
+
+  // Si no, elegir el candidato con mejor puntuación del pool de ese día
+  let best = baseIdx, bestScore = -Infinity;
+  idxs.forEach((idx, pos) => {
+    const sc = score(idx, pos);
+    if (sc > bestScore) { bestScore = sc; best = idx; }
+  });
+  return best;
 }
 
 
@@ -4387,14 +4515,14 @@ function getGenericDay(key, d, wd, y, m) {
     ],
 
     stream:  isMon ? [
-      'Outfit reveal — lingerie visible (150 tk)',
+      'Lingerie Reveal — lingerie visible (150 tk)',
       'Tease progresivo — primer layer off (300 tk)',
       'Topless o nude parcial (500 tk)',
       'Full Nude Show (300 tk)',
       'Bonus content para el room (150 tk)',
       'Privado SC opcional al cierre',
     ] : [
-      'Outfit reveal — lingerie o bodysuit (150 tk)',
+      'Lingerie Reveal — lingerie o bodysuit (150 tk)',
       'Escalada — primer layer off (350 tk)',
       'Show principal — nude o temático (600 tk)',
       'Bonus content (200 tk)',
@@ -5302,7 +5430,12 @@ function notifBuildTodayList() {
     todayShow = (DAY_DB[key] && DAY_DB[key].title) ? DAY_DB[key].title : (wd===0 ? 'Descanso' : pickPoolShow(wd, mo*31+da, y, mo, da).show);
   } catch(e) {}
 
-  const plan = buildDayPlan(wd, todayShow, friShow, satShow);
+  let plan = buildDayPlan(wd, todayShow, friShow, satShow);
+  // Reorganizar según el horario de conexión elegido (misma fuente que el cronograma)
+  try {
+    const schedKey = (typeof getScheduleChoice === 'function') ? getScheduleChoice() : 'realista';
+    if (typeof reorganizePlanBySchedule === 'function') plan = reorganizePlanBySchedule(plan, wd, schedKey);
+  } catch(e) {}
   const out = [];
   if (!plan || !plan.acciones) return out;
 
@@ -5418,6 +5551,22 @@ function renderNotifPanel() {
     html += grupo('Enviadas',   enviadas,    false, 'var(--green)');
   }
   panel.innerHTML = html;
+
+  // Selector de horario de conexión (reorganiza los recordatorios del día).
+  // Se inserta tras el encabezado; al cambiar, sincroniza dashboard, cronograma y avisos.
+  try {
+    if (typeof makeScheduleSelector === 'function') {
+      const sel = makeScheduleSelector(() => {
+        renderNotifPanel();
+        try { if (typeof renderCal === 'function') renderCal(); } catch(e){}
+        try { if (typeof notifGetEnabled === 'function' && notifGetEnabled() && typeof notifScheduleToday === 'function') notifScheduleToday(); } catch(e){}
+      });
+      sel.style.marginBottom = '12px';
+      const head = panel.querySelector('.notif-panel-head');
+      if (head && head.nextSibling) panel.insertBefore(sel, head.nextSibling);
+      else panel.appendChild(sel);
+    }
+  } catch(e) {}
 }
 
 // Abre/cierra el panel de recordatorios (desde la campana del header)
@@ -5703,6 +5852,184 @@ function notifUpdateButton() {
 }
 
 
+// ══════════════════════════════════════════════════════════════════
+// HORARIOS DE CONEXIÓN — 3 modalidades (de la sección "Horas óptimas")
+// Cada día tiene hora de inicio y de cierre del stream, en minutos desde
+// medianoche. Se usan para reorganizar las publicaciones del día:
+// el "going live" y los anuncios se anclan al inicio; los posts
+// post-stream, al cierre.
+// ══════════════════════════════════════════════════════════════════
+const CONNECT_SCHEDULES = {
+  realista: {
+    label: 'Realista',
+    desc: 'Tu rutina actual (universidad, gym, descanso). Inicio variable, cierre 9pm.',
+    // [inicioMin, cierreMin]  (null = día de descanso)
+    days: {
+      0: null,                         // domingo descanso
+      1: [15*60+45, 21*60],            // lun 3:45–9:00
+      2: [16*60+15, 21*60],            // mar 4:15–9:00
+      3: [14*60+30, 21*60],            // mié 2:30–9:00
+      4: [14*60+30, 22*60],            // jue 2:30–10:00 (+1)
+      5: [17*60,    22*60+30],         // vie 5:00–10:30 (+1.5)
+      6: [14*60+30, 23*60],            // sáb 2:30–11:00 (+2) ⭐
+    }
+  },
+  ideal: {
+    label: 'Ideal',
+    desc: 'Dedicación completa, sin universidad. Máxima audiencia (Europa + Norteamérica).',
+    days: {
+      0: [15*60,    21*60],            // dom 3:00–9:00
+      1: [15*60,    21*60],            // lun 3:00–9:00
+      2: [15*60,    21*60+30],         // mar 3:00–9:30
+      3: [14*60+30, 21*60+30],         // mié 2:30–9:30
+      4: [14*60+30, 22*60+30],         // jue 2:30–10:30
+      5: [14*60+30, 24*60],            // vie 2:30–12:00am
+      6: [14*60+30, 24*60+30],         // sáb 2:30–12:30am ⭐
+    }
+  },
+  rendimiento: {
+    label: 'Por rendimiento',
+    desc: 'Las horas-oro de CB y SC. Prime europeo (tarde) + prime norteamericano (noche).',
+    // Dos franjas; para reorganizar usamos inicio de la 1ª franja y cierre de la 2ª.
+    days: {
+      0: [15*60,    22*60],            // dom 3:00–5:30 + 7:30–10:00
+      1: [15*60,    21*60+30],         // lun 3:00–5:30 + 7:30–9:30
+      2: [15*60,    21*60+30],         // mar 3:00–5:30 + 7:30–9:30
+      3: [14*60+30, 22*60],            // mié 2:30–5:30 + 7:30–10:00
+      4: [14*60+30, 22*60+30],         // jue 2:30–5:30 + 7:30–10:30
+      5: [14*60+30, 24*60],            // vie 2:30–5:30 + 7:30–12:00am ⭐
+      6: [14*60+30, 24*60+30],         // sáb 2:30–5:30 + 7:30–12:30am ⭐
+    }
+  }
+};
+
+// El horario base con el que fue escrito buildDayPlan (horas originales de las
+// publicaciones). Reorganizamos tomando la diferencia contra el horario elegido.
+const BASE_SCHEDULE_KEY = 'realista';
+
+// Horario de conexión elegido (persistente). Por defecto, el realista.
+function getScheduleChoice() {
+  try {
+    const v = (typeof _store !== 'undefined') ? _store.getItem('tm_schedule_choice') : null;
+    return (v && CONNECT_SCHEDULES[v]) ? v : 'realista';
+  } catch(e) { return 'realista'; }
+}
+function setScheduleChoice(key) {
+  try { if (typeof _store !== 'undefined' && CONNECT_SCHEDULES[key]) _store.setItem('tm_schedule_choice', key); } catch(e) {}
+}
+
+// min → "h:mmam/pm"
+function _minToHora(min) {
+  min = ((min % 1440) + 1440) % 1440;
+  let h = Math.floor(min / 60), m = min % 60;
+  const ap = h >= 12 ? 'pm' : 'am';
+  let hh = h % 12; if (hh === 0) hh = 12;
+  return hh + ':' + String(m).padStart(2, '0') + ap;
+}
+function _horaToMin(h) {
+  const mm = String(h).match(/(\d+):(\d+)\s*(am|pm)/i);
+  if (!mm) return null;
+  let hh = parseInt(mm[1]), mi = parseInt(mm[2]);
+  const ap = mm[3].toLowerCase();
+  if (ap === 'pm' && hh !== 12) hh += 12;
+  if (ap === 'am' && hh === 12) hh = 0;
+  return hh * 60 + mi;
+}
+
+// Reorganiza las horas de las publicaciones de un plan según el horario elegido.
+// Regla (desplazamiento relativo): las publicaciones ANTES del inicio del stream
+// base (anuncios, going live) se desplazan por la diferencia de INICIO; las que
+// van DESPUÉS del cierre base (posts post-stream, PPV, DM) por la diferencia de
+// CIERRE. Las de en medio se interpolan. Conserva plataforma, acción y caption.
+function reorganizePlanBySchedule(plan, wd, scheduleKey) {
+  if (!plan || !plan.acciones) return plan;
+  const sched = CONNECT_SCHEDULES[scheduleKey];
+  const base = CONNECT_SCHEDULES[BASE_SCHEDULE_KEY];
+  if (!sched || !base) return plan;
+
+  const baseDay = base.days[wd];
+  const newDay = sched.days[wd];
+  // Si el horario elegido marca descanso ese día, o no hay datos, no tocar.
+  if (!newDay || !baseDay) return plan;
+
+  const [baseStart, baseEnd] = baseDay;
+  const [newStart, newEnd] = newDay;
+  const dStart = newStart - baseStart; // desplazamiento del inicio
+  const dEnd = newEnd - baseEnd;       // desplazamiento del cierre
+
+  // clonar para no mutar el plan base
+  const out = Object.assign({}, plan);
+  out.acciones = plan.acciones.map(a => {
+    const orig = _horaToMin(a.hora);
+    if (orig === null) return Object.assign({}, a);
+    let nm;
+    if (orig <= baseStart) {
+      // antes/igual al inicio del stream → sigue al inicio
+      nm = orig + dStart;
+    } else if (orig >= baseEnd) {
+      // después/igual al cierre → sigue al cierre
+      nm = orig + dEnd;
+    } else {
+      // en medio del stream → interpolar proporcionalmente entre inicio y cierre
+      const frac = (orig - baseStart) / Math.max(1, (baseEnd - baseStart));
+      nm = newStart + Math.round(frac * (newEnd - newStart));
+    }
+    return Object.assign({}, a, { hora: _minToHora(nm) });
+  });
+
+  // Reordenar cronológicamente y evitar horarios duplicados exactos:
+  // si dos publicaciones caen en el mismo minuto, separa la segunda +5 min.
+  const toMin = (h) => { const v = _horaToMin(h); return v === null ? 99999 : v; };
+  out.acciones.sort((a, b) => toMin(a.hora) - toMin(b.hora));
+  let lastMin = -1;
+  out.acciones = out.acciones.map(a => {
+    let m = toMin(a.hora);
+    if (m <= lastMin) { m = lastMin + 5; a = Object.assign({}, a, { hora: _minToHora(m) }); }
+    lastMin = m;
+    return a;
+  });
+  return out;
+}
+
+// Selector visual de horario de conexión (realista / ideal / rendimiento).
+// onChange() se llama tras guardar la nueva elección, para re-renderizar y
+// sincronizar todas las vistas. Reutilizable en cronograma y dashboard.
+function makeScheduleSelector(onChange) {
+  const cur = (typeof getScheduleChoice === 'function') ? getScheduleChoice() : 'realista';
+  const box = document.createElement('div');
+  box.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 0;border-bottom:1px solid var(--border);';
+
+  const lbl = document.createElement('div');
+  lbl.style.cssText = 'font-family:var(--mono);font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;';
+  lbl.textContent = '🕐 Horario de conexión:';
+  box.appendChild(lbl);
+
+  const keys = ['realista', 'ideal', 'rendimiento'];
+  keys.forEach(k => {
+    const s = CONNECT_SCHEDULES[k];
+    const btn = document.createElement('button');
+    const active = (k === cur);
+    btn.textContent = s.label;
+    btn.title = s.desc;
+    btn.style.cssText = 'font-family:var(--sans);font-size:11px;padding:5px 12px;border-radius:14px;cursor:pointer;transition:all .15s;border:1px solid ' +
+      (active ? 'var(--gold)' : 'var(--border2)') + ';background:' + (active ? 'rgba(169,223,216,.14)' : 'var(--bg3)') +
+      ';color:' + (active ? 'var(--gold)' : 'var(--text2)') + ';font-weight:' + (active ? '600' : '400') + ';';
+    btn.onclick = () => {
+      if (typeof setScheduleChoice === 'function') setScheduleChoice(k);
+      if (typeof onChange === 'function') onChange();
+    };
+    box.appendChild(btn);
+  });
+
+  // descripción del horario activo
+  const desc = document.createElement('div');
+  desc.style.cssText = 'flex-basis:100%;font-size:10.5px;color:var(--text3);font-style:italic;margin-top:2px;';
+  desc.textContent = CONNECT_SCHEDULES[cur] ? CONNECT_SCHEDULES[cur].desc : '';
+  box.appendChild(desc);
+
+  return box;
+}
+
 function buildDayPlan(wd, show, nextFri, nextSat) {
   show = show || 'el show de hoy';
   nextFri = nextFri || 'el show del viernes';
@@ -5846,9 +6173,100 @@ function buildDayPlan(wd, show, nextFri, nextSat) {
 }
 
 
+// ══════════════════════════════════════════════════════════════════
+// GUÍA DE ACTIVIDADES DEL CRONOGRAMA
+// Una sola fuente de verdad: alimenta la leyenda al pie del cronograma
+// y los tooltips de cada actividad del plan del día.
+// ══════════════════════════════════════════════════════════════════
+const ACTIVITY_GUIDE = {
+  stream: {
+    label: 'Stream',
+    icon: '🔴',
+    color: 'var(--rose)',
+    que: 'Tu transmisión en vivo en Chaturbate y Stripchat.',
+    proposito: 'Es el motor de ingresos: tips, goals, privados y nuevos seguidores.',
+    hacer: 'Conéctate a la hora del día, ten los goals configurados desde el inicio y el material del show listo.'
+  },
+  teaser: {
+    label: 'Teaser',
+    icon: '🎬',
+    color: 'var(--blue)',
+    que: 'Publicación de anticipación de un show importante (viernes o sábado).',
+    proposito: 'Crea expectativa 48–72h antes para llenar la sala el día del show.',
+    hacer: 'Publica en X un texto o video corto que anuncie el show sin mostrarlo todo. El teaser del sábado es tu pieza #1 de la semana.'
+  },
+  ofpost: {
+    label: 'OF Post (Muro)',
+    icon: '📷',
+    color: 'var(--amber)',
+    que: 'Publicación en el muro de OnlyFans (fotos o clips del show).',
+    proposito: 'Retiene a los suscriptores actuales y da valor continuo sin venta directa.',
+    hacer: 'Sube 2–4 fotos o un clip del show de hoy. Es contenido gratis para quienes ya pagan la suscripción.'
+  },
+  fanclub: {
+    label: 'Fan Club (DM)',
+    icon: '💛',
+    color: 'var(--gold)',
+    que: 'Mensaje directo a los miembros del Fan Club de CB o SC.',
+    proposito: 'Cumple el beneficio prometido (grabaciones, acceso prioritario) y mantiene las suscripciones.',
+    hacer: 'Envía por DM la grabación del show o el adelanto exclusivo a los miembros. Cumplir lo prometido es lo que evita cancelaciones.'
+  },
+  ppv: {
+    label: 'PPV (pago por ver)',
+    icon: '💵',
+    color: 'var(--green)',
+    que: 'Contenido de pago enviado por DM en OnlyFans (clip o set con precio).',
+    proposito: 'Ingreso directo de tu biblioteca de shows: cada clip se vende varias veces.',
+    hacer: 'Envía por DM un clip/set con precio ($8–$25 según el show). Jueves y sábado son los mejores días de venta.'
+  },
+  teaser_social: {
+    label: 'Redes / Anuncio',
+    icon: '𝕏',
+    color: 'var(--teal)',
+    que: 'Anuncios y contenido visual en X e Instagram (incluido el "going live").',
+    proposito: 'Atrae tráfico a la sala y crece tu audiencia fuera de las plataformas de cam.',
+    hacer: 'Publica el anuncio del stream, contenido visual de tu biblioteca y el aviso de "going live" 15 min antes de empezar.'
+  }
+};
+
+// Mapea la plataforma/acción de una fila del plan a una clave de ACTIVITY_GUIDE,
+// para poder mostrar el tooltip correcto en cada publicación.
+function activityKeyFor(plat, accion) {
+  const a = (accion || '').toLowerCase();
+  if (plat === 'cbfc' || plat === 'scfc') return 'fanclub';
+  if (plat === 'of') return a.includes('ppv') ? 'ppv' : 'ofpost';
+  if (a.includes('teaser')) return 'teaser';
+  // tw / ig → redes (anuncios, going live, contenido visual)
+  return 'teaser_social';
+}
+
+// Rinde la guía de actividades al pie del cronograma.
+function renderActivityGuide() {
+  const grid = document.getElementById('actGuideGrid');
+  if (!grid) return;
+  // Orden pedido: Stream, Teaser, OF Post, Fan Club, PPV, Redes
+  const order = ['stream','teaser','ofpost','fanclub','ppv','teaser_social'];
+  grid.innerHTML = order.map(k => {
+    const g = ACTIVITY_GUIDE[k];
+    if (!g) return '';
+    return '<div style="background:var(--bg3);border:1px solid var(--border);border-left:3px solid ' + g.color + ';border-radius:6px;padding:11px 13px;">'
+      + '<div style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--text);margin-bottom:5px;">' + g.icon + ' ' + g.label + '</div>'
+      + '<div style="font-size:11.5px;color:var(--text2);line-height:1.5;margin-bottom:4px;">' + g.que + '</div>'
+      + '<div style="font-size:11px;color:var(--text3);line-height:1.5;"><strong style="color:' + g.color + ';">Para qué:</strong> ' + g.proposito + '</div>'
+      + '<div style="font-size:11px;color:var(--text3);line-height:1.5;margin-top:3px;"><strong style="color:' + g.color + ';">Qué hacer:</strong> ' + g.hacer + '</div>'
+      + '</div>';
+  }).join('');
+}
+
 // Render del plan unificado del día — hora → plataforma → acción → caption
 function makeUnifiedPlan(wd, show, nextFri, nextSat) {
-  const plan = buildDayPlan(wd, show, nextFri, nextSat);
+  let plan = buildDayPlan(wd, show, nextFri, nextSat);
+
+  // Reorganizar las publicaciones según el horario de conexión elegido
+  const schedKey = (typeof getScheduleChoice === 'function') ? getScheduleChoice() : 'realista';
+  if (typeof reorganizePlanBySchedule === 'function') {
+    plan = reorganizePlanBySchedule(plan, wd, schedKey);
+  }
 
   // Ordenar las acciones por hora cronológicamente (evita desorden al mover posts)
   const _horaAMin = (h) => {
@@ -5881,6 +6299,23 @@ function makeUnifiedPlan(wd, show, nextFri, nextSat) {
   title.textContent = '📅 Plan de publicaciones de hoy';
   wrap.appendChild(title);
 
+  // Selector de horario de conexión (reorganiza las publicaciones)
+  if (typeof makeScheduleSelector === 'function') {
+    wrap.appendChild(makeScheduleSelector(() => {
+      // Al cambiar el horario: re-renderizar el cronograma y sincronizar dashboard
+      try { if (typeof renderCal === 'function') renderCal(); } catch(e){}
+      try { if (typeof renderNotifPanel === 'function') renderNotifPanel(); } catch(e){}
+      try { if (typeof notifScheduleToday === 'function' && typeof notifGetEnabled === 'function' && notifGetEnabled()) notifScheduleToday(); } catch(e){}
+      // reabrir el detalle del día si estaba abierto, para refrescar el plan
+      try {
+        const dp = document.getElementById('detailPanel');
+        if (dp && dp.style.display !== 'none' && typeof _lastOpenDay === 'object' && _lastOpenDay) {
+          openDetail(_lastOpenDay.key, _lastOpenDay.d);
+        }
+      } catch(e){}
+    }));
+  }
+
   // Resumen estratégico del día
   const resumen = document.createElement('div');
   resumen.style.cssText = 'font-size:12px;color:var(--text2);line-height:1.5;margin-bottom:16px;font-style:italic;padding-bottom:14px;border-bottom:1px solid var(--border);';
@@ -5895,11 +6330,16 @@ function makeUnifiedPlan(wd, show, nextFri, nextSat) {
     row.style.cssText = 'display:flex;flex-direction:column;gap:0;margin-bottom:' + (idx < plan.acciones.length-1 ? '14px' : '0') + ';';
 
     // Cabecera de la acción: hora + plataforma + qué hacer
+    // Tooltip con la explicación de la actividad (qué es · para qué · qué hacer)
+    const ak = (typeof activityKeyFor === 'function') ? activityKeyFor(a.plat, a.accion) : null;
+    const g = ak ? ACTIVITY_GUIDE[ak] : null;
+    const tip = g ? (g.label + ' — ' + g.que + ' Para qué: ' + g.proposito + ' Qué hacer: ' + g.hacer) : '';
     const head = document.createElement('div');
     head.style.cssText = 'display:grid;grid-template-columns:58px 52px 1fr;gap:9px;align-items:start;';
+    if (tip) head.title = tip;
     head.innerHTML =
       '<div style="font-family:var(--mono);font-size:11px;color:var(--gold);font-weight:600;padding-top:2px;">' + a.hora + '</div>' +
-      '<div style="font-family:var(--mono);font-size:8.5px;color:' + pm.color + ';background:' + pm.bg + ';border:1px solid ' + pm.color + '33;border-radius:4px;padding:3px 0;text-align:center;">' + pm.label + '</div>' +
+      '<div style="font-family:var(--mono);font-size:8.5px;color:' + pm.color + ';background:' + pm.bg + ';border:1px solid ' + pm.color + '33;border-radius:4px;padding:3px 0;text-align:center;"' + (tip?' title="'+tip.replace(/"/g,'&quot;')+'"':'') + '>' + pm.label + '</div>' +
       '<div style="font-size:12.5px;color:var(--text);line-height:1.45;font-weight:500;">' + a.accion + '</div>';
     row.appendChild(head);
 
@@ -6793,7 +7233,9 @@ function makeCollapsible(block, title, color) {
   return block;
 }
 
+let _lastOpenDay = null;
 function openDetail(key, d) {
+  _lastOpenDay = { key: key, d: d };
   const panel = document.getElementById('detailPanel');
   const data = DAY_DB[key];
   const wd = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
@@ -6801,7 +7243,22 @@ function openDetail(key, d) {
   const wdName = wd[date.getDay()];
 
   document.getElementById('dpDayLabel').textContent = `${wdName} ${d} — ${data ? (TYPE_COLORS[data.type] || TYPE_COLORS.stream).label : 'Stream'}`;
-  document.getElementById('dpTitle').textContent = data ? data.title : `Día ${d}`;
+  const _dpShowName = data ? data.title : `Día ${d}`;
+  document.getElementById('dpTitle').textContent = _dpShowName;
+
+  // Registrar en el historial de temáticas (memoria para la rotación anti-repetición)
+  try {
+    if (typeof _recordTheme === 'function') {
+      const _key = calY + '-' + String(calM + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      // Nombre del show real del día (DAY_DB o el generado por el pool)
+      let _sn = (data && data.title) ? data.title : null;
+      if (!_sn && typeof getGenericDay === 'function') {
+        const _gd = getGenericDay(_key, d, date.getDay(), calY, calM);
+        _sn = _gd && _gd.title ? _gd.title : null;
+      }
+      if (_sn) _recordTheme(_key, _sn);
+    }
+  } catch(e) {}
 
   const dpGrid = document.getElementById('dpGrid');
   dpGrid.innerHTML = '';
